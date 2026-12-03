@@ -28,7 +28,7 @@ All variants share the same pixels and differ only in palette.
 |------|----------|
 | `../TaskBard/TaskBard.ico` | Executable icon (`ApplicationIcon`): 16, 24, 32, 48, 64, 128 and 256 px |
 | `../TaskBard.Package/Images/*.png` | Every image `Package.appxmanifest` references, at scale-100/125/150/200/400, plus `Square44x44Logo` target sizes 16/24/32/48/256 (plated and `altform-unplated`) |
-| `tray/tray-{light,dark,hc}.ico` | Tray variants: 16, 20, 24, 32, 40 and 48 px |
+| `tray/tray-{light,dark,hc}.ico` | Tray variants: 16, 20, 24, 32, 40 and 48 px. Embedded in `TaskBard.exe`, where `TrayIconRenderer` picks one by theme and DPI |
 
 `TaskBard.Package/Images/` is the only package-image tree. The generator
 clears it before writing, so don't hand-edit files there.

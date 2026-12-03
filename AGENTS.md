@@ -41,10 +41,10 @@ Direct dotnet CLI equivalents:
 4. **MonitorInfo.cs** — Canonical record describing a monitor's state. Pure static `Compute(nativeW, nativeH, dpiX, dpiY)` factory holds the only copy of the DPI-scaling math; `ForPrimaryScreen()` is the cheap Win32 convenience used by the watcher.
 5. **MonitorInfoProvider.cs** — Enumerates all monitors via Win32 CCD API (`QueryDisplayConfig`/`DisplayConfigGetDeviceInfo`) for friendly names, color depth, HDR, refresh rate, VRR. Calls `MonitorInfo.Compute` for the resolution math, then enriches with CCD fields. Called on-demand when context menu opens.
 6. **TaskbarAligner.cs** — Writes taskbar registry keys under `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced` (`TaskbarAl`, `TaskbarGlomLevel`, `TaskbarSi`). Notifies Explorer via `WM_SETTINGCHANGE` + `SHChangeNotify`.
-7. **TrayIconRenderer.cs** — Renders the DPI-aware, theme-tinted tray icon showing the current display width. Owns the underlying HICON lifecycle (calls `DestroyIcon` on swap and on `Dispose` — `Icon.FromHandle` doesn't transfer ownership and `Icon.Dispose()` alone leaks).
+7. **TrayIconRenderer.cs** — Shows the brand mark in the tray. Picks the light, dark or High Contrast ICO embedded from `assets/tray/` by theme, and the frame by primary-display DPI. Re-checks on `SystemEvents.UserPreferenceChanged` and display changes, and only swaps the icon when the variant or size changes.
 8. **RunAtStartup.cs** — `IRunAtStartup` interface (`IsEnabled`/`Enable`/`Disable`) plus two sibling adapters: `MsixRunAtStartup` (uses `Windows.ApplicationModel.StartupTask`) and `RegistryRunAtStartup` (uses `HKCU\Run`). `RunAtStartup.Create()` picks one based on a one-time packaging probe.
 9. **AppConfig.cs** — JSON config model with enums (`AlignmentOption`, `CombineButtonsOption`, `TaskbarSizeOption`, `ResolutionMode`), profile matching (selects highest `minWidth` ≤ current width), load/save/migration from legacy exe-adjacent path.
-10. **NativeMethods.cs** — All P/Invoke declarations (`user32.dll`, `shcore.dll`, `shell32.dll`, including `DestroyIcon`) and CCD API structs.
+10. **NativeMethods.cs** — All P/Invoke declarations (`user32.dll`, `shcore.dll`, `shell32.dll`) and CCD API structs.
 
 **Data flow**: `DisplayMonitor` detects change → fires `PrimaryDisplayChanged` with a `MonitorInfo` → `TrayApplicationContext.ApplyForWidth(monitorInfo.EffectiveWidth)` → `AppConfig.ResolveProfile()` picks profile → `TaskbarAligner.ApplyProfile()` writes registry → `NotifyExplorer()` broadcasts setting change.
 

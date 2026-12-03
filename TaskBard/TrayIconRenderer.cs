@@ -3,80 +3,61 @@ using Microsoft.Win32;
 namespace TaskBard;
 
 /// <summary>
-/// Renders and owns the lifecycle of the system-tray icon. The icon shows
-/// the current display width as text on a teal background, sized to the
-/// system DPI and tinted for the current Windows light/dark theme.
-///
-/// Tracks the underlying HICON of whichever <see cref="Icon"/> is currently
-/// installed in the target <see cref="NotifyIcon"/> and explicitly calls
-/// <c>DestroyIcon</c> when it's superseded — <see cref="Icon.FromHandle"/>
-/// does not transfer HICON ownership and <see cref="Icon.Dispose"/> alone
-/// would leak one HICON per render.
+/// Shows the TaskBard brand mark in the tray. Picks the light, dark or High
+/// Contrast variant embedded from <c>assets/tray</c> and the frame that fits
+/// the primary display's DPI, and follows theme changes while running.
 /// </summary>
 internal sealed class TrayIconRenderer : IDisposable
 {
-    private nint _currentHicon;
+    private readonly record struct Look(string Resource, int Size);
 
-    /// <summary>
-    /// Renders a fresh icon for <paramref name="width"/> and installs it on
-    /// <paramref name="target"/>, then frees the HICON the renderer
-    /// previously installed (if any). Safe to call repeatedly.
-    /// </summary>
-    public void UpdateIcon(NotifyIcon target, int width)
+    private readonly NotifyIcon _target;
+    private Look? _installed;
+    private Icon? _icon;
+
+    public TrayIconRenderer(NotifyIcon target)
     {
-        var (icon, newHicon) = BuildIcon(width);
-        var oldHicon = _currentHicon;
+        _target = target;
+        Refresh();
+        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+    }
 
-        // Assign first so NotifyIcon switches to the new HICON before we free the old one
-        target.Icon = icon;
-        _currentHicon = newHicon;
+    /// <summary>Installs the variant and size that match the current theme and DPI. A no-op when they're already installed.</summary>
+    public void Refresh()
+    {
+        var wanted = new Look(CurrentResource(), 16 * GetSystemDpi() / 96);
+        if (wanted == _installed)
+            return;
 
-        if (oldHicon != 0)
-            NativeMethods.DestroyIcon(oldHicon);
+        var old = _icon;
+        _icon = Load(wanted);
+        _target.Icon = _icon;
+        _installed = wanted;
+        old?.Dispose();
     }
 
     public void Dispose()
     {
-        if (_currentHicon != 0)
-        {
-            NativeMethods.DestroyIcon(_currentHicon);
-            _currentHicon = 0;
-        }
+        SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        _icon?.Dispose();
+        _icon = null;
+        _installed = null;
     }
 
-    private static (Icon icon, nint hicon) BuildIcon(int width)
+    private void OnUserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e) => Refresh();
+
+    private static string CurrentResource()
     {
-        int dpi = GetSystemDpi();
-        int size = (int)(16 * dpi / 96.0);
-        float scale = size / 16f;
-        bool isDarkTheme = IsSystemDarkTheme();
+        if (SystemInformation.HighContrast)
+            return "TaskBard.tray-hc.ico";
+        return IsSystemDarkTheme() ? "TaskBard.tray-dark.ico" : "TaskBard.tray-light.ico";
+    }
 
-        using var bmp = new Bitmap(size, size);
-        using var g = Graphics.FromImage(bmp);
-        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
-        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-        g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
-        g.Clear(Color.Transparent);
-
-        var bgColor = isDarkTheme
-            ? Color.FromArgb(255, 0, 150, 180)   // Teal on dark taskbar
-            : Color.FromArgb(255, 0, 120, 150);  // Darker teal on light taskbar
-
-        using var bgBrush = new SolidBrush(bgColor);
-        g.FillRectangle(bgBrush, 0, 0, size, size);
-
-        var label = width.ToString();
-        float fontSize = label.Length <= 3 ? 7f : label.Length == 4 ? 5.5f : 4.5f;
-        using var font = new Font("Segoe UI", fontSize * scale, FontStyle.Bold, GraphicsUnit.Pixel);
-        var sf = new StringFormat
-        {
-            Alignment = StringAlignment.Center,
-            LineAlignment = StringAlignment.Center
-        };
-        g.DrawString(label, font, Brushes.White, new RectangleF(0, 0, size, size), sf);
-
-        nint hicon = bmp.GetHicon();
-        return (Icon.FromHandle(hicon), hicon);
+    private static Icon Load(Look look)
+    {
+        using var stream = typeof(TrayIconRenderer).Assembly.GetManifestResourceStream(look.Resource)
+            ?? throw new InvalidOperationException($"Embedded tray icon {look.Resource} is missing.");
+        return new Icon(stream, look.Size, look.Size);
     }
 
     /// <summary>

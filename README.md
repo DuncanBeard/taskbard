@@ -149,7 +149,7 @@ TaskBard/
 ├── MonitorInfo.cs              # Canonical MonitorInfo record + DPI-scaling factory
 ├── MonitorInfoProvider.cs      # Enumerates all monitors via the Windows CCD API
 ├── TaskbarAligner.cs           # Writes taskbar registry keys, notifies Explorer
-├── TrayIconRenderer.cs         # Renders the live-width tray icon, owns HICON lifecycle
+├── TrayIconRenderer.cs         # Shows the theme- and DPI-matched brand mark in the tray
 ├── RunAtStartup.cs             # IRunAtStartup interface + MSIX / registry adapters
 ├── AppConfig.cs                # JSON config model, load/save, profile matching
 ├── NativeMethods.cs            # P/Invoke declarations

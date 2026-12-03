@@ -22,7 +22,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         _config = config;
         _monitor = new DisplayMonitor(config.RefreshIntervalMs, config.ResolutionMode);
-        _iconRenderer = new TrayIconRenderer();
         _runAtStartup = RunAtStartup.Create();
 
         _monitorSectionEnd = new ToolStripSeparator();
@@ -51,7 +50,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             Text = "TaskBard",
             Visible = true
         };
-        _iconRenderer.UpdateIcon(_notifyIcon, 0);
+        _iconRenderer = new TrayIconRenderer(_notifyIcon);
 
         _monitor.PrimaryDisplayChanged += OnPrimaryDisplayChanged;
 
@@ -61,6 +60,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private void OnPrimaryDisplayChanged(object? sender, MonitorInfo info)
     {
+        _iconRenderer.Refresh();
         ApplyForWidth(info.EffectiveWidth);
     }
 
@@ -107,8 +107,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 tooltip = resText[..Math.Min(resText.Length, 127)];
         }
         _notifyIcon.Text = tooltip;
-
-        _iconRenderer.UpdateIcon(_notifyIcon, info.EffectiveWidth);
     }
 
     private void OnMenuOpening(object? sender, System.ComponentModel.CancelEventArgs e)
